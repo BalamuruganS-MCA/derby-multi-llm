@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Derby end-to-end architecture diagram">
+  <defs>
+    <style>
+      .bg{fill:#0b0e1a}
+      .panel{fill:#141a2e;stroke:#2a3250;stroke-width:1.5}
+      .card{fill:#1a2138;stroke:#2a3250;stroke-width:1.5}
+      .row{fill:#10162a;stroke:#2a3250;stroke-width:1}
+      .t{font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;fill:#e6e9f5}
+      .m{font-family:"JetBrains Mono",Consolas,ui-monospace,monospace;fill:#8b93b0}
+      .accent{fill:#8b9cff}
+      .muted{fill:#8b93b0}
+      .coral{fill:#ff7a5c}
+      .azure{fill:#4bc8ff}
+      .lime{fill:#d0f56a}
+      .arrow{stroke:#8b9cff;stroke-width:1.6;fill:none;opacity:.65}
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b9cff"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="900"/>
+
+  <!-- ============================ HEADER ============================ -->
+  <text class="t" x="60" y="78" font-size="40" font-weight="800" letter-spacing="1">DERBY</text>
+  <text class="t" x="232" y="76" font-size="19" font-weight="500" fill="#8b93b0" letter-spacing="1.5">END-TO-END ARCHITECTURE</text>
+  <rect class="accent" x="60" y="90" width="72" height="4" rx="2"/>
+  <text class="m" x="1540" y="74" text-anchor="end" font-size="13" fill="#8b93b0">Zero running cost · SSE streaming · Atomic quota</text>
+
+  <!-- ============================ BAND 1 : BROWSER ============================ -->
+  <rect class="panel" x="60" y="120" width="1480" height="140" rx="16"/>
+  <text class="m" x="84" y="148" font-size="12" letter-spacing="1.5" fill="#8b9cff">BROWSER · REACT 19 CLIENT (CHATSHELL)</text>
+
+  <!-- chips -->
+  <g>
+    <rect class="card" x="84" y="168" width="268" height="72" rx="10"/>
+    <text class="t" x="104" y="199" font-size="15" font-weight="600">RSC page render</text>
+    <text class="m" x="104" y="221" font-size="11">app/page.tsx</text>
+
+    <rect class="card" x="368" y="168" width="268" height="72" rx="10"/>
+    <text class="t" x="388" y="199" font-size="15" font-weight="600">POST /api/chat</text>
+    <text class="m" x="388" y="221" font-size="11">SSE · solo</text>
+
+    <rect class="card" x="652" y="168" width="268" height="72" rx="10"/>
+    <text class="t" x="672" y="199" font-size="15" font-weight="600">POST /api/derby</text>
+    <text class="m" x="672" y="221" font-size="11">SSE · 3 lanes</text>
+
+    <rect class="card" x="936" y="168" width="268" height="72" rx="10"/>
+    <text class="t" x="956" y="199" font-size="15" font-weight="600">GET /api/quota</text>
+    <text class="m" x="956" y="221" font-size="11">header pips</text>
+
+    <rect class="card" x="1220" y="168" width="268" height="72" rx="10"/>
+    <text class="t" x="1240" y="199" font-size="15" font-weight="600">/api/conversations</text>
+    <text class="m" x="1240" y="221" font-size="11">history · load · save</text>
+  </g>
+
+  <!-- band1 -> band2 arrow -->
+  <line class="arrow" x1="800" y1="262" x2="800" y2="296" marker-end="url(#arrow)"/>
+  <text class="m" x="812" y="285" font-size="11" letter-spacing="1">HTTPS</text>
+
+  <!-- ============================ BAND 2 : NEXT.JS ============================ -->
+  <rect class="panel" x="60" y="300" width="1480" height="190" rx="16"/>
+  <text class="m" x="84" y="326" font-size="12" letter-spacing="1.5" fill="#8b9cff">NEXT.JS 16 · NETLIFY · NODE RUNTIME</text>
+
+  <g>
+    <rect class="card" x="84" y="348" width="343" height="116" rx="12"/>
+    <rect class="accent" x="84" y="348" width="343" height="3" rx="1.5"/>
+    <text class="t" x="104" y="382" font-size="16" font-weight="700">proxy.ts</text>
+    <text class="m" x="104" y="406" font-size="11">session cookie refresh</text>
+    <text class="m" x="104" y="428" font-size="11">(formerly middleware)</text>
+
+    <rect class="card" x="447" y="348" width="343" height="116" rx="12"/>
+    <rect class="accent" x="447" y="348" width="343" height="3" rx="1.5"/>
+    <text class="t" x="467" y="382" font-size="16" font-weight="700">API routes</text>
+    <text class="m" x="467" y="406" font-size="10.5">validate → Turnstile → quota</text>
+    <text class="m" x="467" y="428" font-size="10.5">→ provider → SSE</text>
+
+    <rect class="card" x="810" y="348" width="343" height="116" rx="12"/>
+    <rect class="accent" x="810" y="348" width="343" height="3" rx="1.5"/>
+    <text class="t" x="830" y="382" font-size="16" font-weight="700">AI SDK streamText</text>
+    <text class="m" x="830" y="406" font-size="11">Groq · Gemini · OpenRouter</text>
+    <text class="m" x="830" y="428" font-size="11">fallback + first-token gate</text>
+
+    <rect class="card" x="1173" y="348" width="343" height="116" rx="12"/>
+    <rect class="accent" x="1173" y="348" width="343" height="3" rx="1.5"/>
+    <text class="t" x="1193" y="382" font-size="16" font-weight="700">Supabase client</text>
+    <text class="m" x="1193" y="406" font-size="11">RLS + Auth · quota RPC</text>
+    <text class="m" x="1193" y="428" font-size="11">cookie-bound session</text>
+  </g>
+
+  <text class="m" x="84" y="484" font-size="11" letter-spacing=".5" fill="#8b93b0">ƒ  Proxy (Middleware)   ·   single deployable   ·   no queue / worker / gateway</text>
+
+  <!-- band2 -> band3 arrows -->
+  <line class="arrow" x1="240" y1="492" x2="240" y2="544" marker-end="url(#arrow)"/>
+  <line class="arrow" x1="710" y1="492" x2="710" y2="544" marker-end="url(#arrow)"/>
+  <line class="arrow" x1="1270" y1="492" x2="1270" y2="544" marker-end="url(#arrow)"/>
+
+  <!-- ============================ BAND 3 : SERVICES ============================ -->
+  <!-- Turnstile -->
+  <rect class="panel" x="60" y="548" width="360" height="214" rx="16"/>
+  <text class="t" x="84" y="580" font-size="17" font-weight="700">Cloudflare Turnstile</text>
+  <text class="m" x="84" y="601" font-size="11">siteverify · optional bot gate</text>
+  <g>
+    <circle class="accent" cx="90" cy="631" r="3"/>
+    <text class="m" x="104" y="635" font-size="11.5">action bound to chat / derby</text>
+    <circle class="accent" cx="90" cy="659" r="3"/>
+    <text class="m" x="104" y="663" font-size="11.5">remote IP forwarded</text>
+    <circle class="accent" cx="90" cy="687" r="3"/>
+    <text class="m" x="104" y="691" font-size="11.5">403 with specific message</text>
+    <circle class="coral" cx="90" cy="715" r="3"/>
+    <text class="m" x="104" y="719" font-size="11.5">free · both keys required</text>
+  </g>
+
+  <!-- Supabase -->
+  <rect class="panel" x="450" y="548" width="520" height="214" rx="16"/>
+  <text class="t" x="474" y="580" font-size="17" font-weight="700">Supabase</text>
+  <text class="m" x="474" y="601" font-size="11">Postgres + Auth · FORCE ROW LEVEL SECURITY</text>
+  <g>
+    <rect class="row" x="474" y="614" width="472" height="40" rx="8"/>
+    <text class="t" x="492" y="639" font-size="13" font-weight="600">profiles</text>
+    <text class="m" x="926" y="639" font-size="10.5" text-anchor="end">1:1 auth.users</text>
+
+    <rect class="row" x="474" y="662" width="472" height="40" rx="8"/>
+    <text class="t" x="492" y="687" font-size="13" font-weight="600">conversations · messages</text>
+    <text class="m" x="926" y="687" font-size="10.5" text-anchor="end">owner RLS</text>
+
+    <rect class="row" x="474" y="710" width="472" height="40" rx="8"/>
+    <text class="t" x="492" y="735" font-size="13" font-weight="600">usage_daily</text>
+    <text class="m" x="926" y="735" font-size="10.5" text-anchor="end">atomic quota</text>
+  </g>
+
+  <!-- Providers -->
+  <rect class="panel" x="1000" y="548" width="540" height="214" rx="16"/>
+  <text class="t" x="1024" y="580" font-size="17" font-weight="700">Free model lanes</text>
+  <text class="m" x="1024" y="601" font-size="11">one prompt · three parallel streams</text>
+
+  <g>
+    <rect class="card" x="1024" y="612" width="492" height="42" rx="9"/>
+    <circle class="coral" cx="1048" cy="633" r="6"/>
+    <text class="t" x="1066" y="638" font-size="13" font-weight="700">Groq</text>
+    <text class="m" x="1496" y="638" font-size="11" text-anchor="end">GPT-OSS 120B</text>
+
+    <rect class="card" x="1024" y="660" width="492" height="42" rx="9"/>
+    <circle class="azure" cx="1048" cy="681" r="6"/>
+    <text class="t" x="1066" y="686" font-size="13" font-weight="700">Google</text>
+    <text class="m" x="1496" y="686" font-size="11" text-anchor="end">Gemini 3.5 Flash Lite</text>
+
+    <rect class="card" x="1024" y="708" width="492" height="42" rx="9"/>
+    <circle class="lime" cx="1048" cy="729" r="6"/>
+    <text class="t" x="1066" y="734" font-size="13" font-weight="700">OpenRouter</text>
+    <text class="m" x="1496" y="734" font-size="11" text-anchor="end">Nemotron 3 Ultra (free)</text>
+  </g>
+
+  <!-- ============================ BOTTOM STRIP ============================ -->
+  <rect class="panel" x="60" y="790" width="1480" height="56" rx="14"/>
+  <text class="accent" x="84" y="824" font-size="13" font-weight="800" letter-spacing="1.5">ZERO RUNNING COST</text>
+  <text class="m" x="272" y="824" font-size="12">· free tiers only</text>
+  <text class="m" x="1516" y="824" font-size="12" text-anchor="end">SSE streaming   ·   Atomic quota   ·   Degrade, never crash</text>
+</svg>

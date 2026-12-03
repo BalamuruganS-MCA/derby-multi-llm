@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#0B0D19" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#2A3157" stroke-width="1.5" />
+  <text
+    x="32"
+    y="45"
+    fill="#EEF0FF"
+    font-family="Arial, Helvetica, sans-serif"
+    font-size="36"
+    font-weight="900"
+    text-anchor="middle"
+    letter-spacing="-2"
+  >D</text>
+  <rect x="22" y="51" width="5" height="4" rx="2" fill="#FF7A5C" />
+  <rect x="29.5" y="51" width="5" height="4" rx="2" fill="#4BC8FF" />
+  <rect x="37" y="51" width="5" height="4" rx="2" fill="#D0F56A" />
+</svg>
