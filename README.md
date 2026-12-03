@@ -1,77 +1,137 @@
+<div align="center">
+
 # Derby
 
-**One prompt. Three free minds.**
+**Three lanes, one prompt — zero-cost multi-LLM streaming chat and benchmarking.**
 
-Derby is a zero-cost LLM chat app. Ask once and watch three free models answer side by side, then continue with the answer that actually helped. It is built for a public beta with a real daily budget, not an unlimited free proxy.
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
+[![React 19](https://img.shields.io/badge/React-19-149eca?logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%26%20RLS-3ecf8e?logo=supabase)](https://supabase.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-- **Solo** — one conversation with automatic provider fallback (Groq → Gemini → OpenRouter).
-- **Derby** — race the models in parallel and pick a winner. The other two answers are discarded.
-- **Free-tier quota** — one message or one race counts as one unit; the counter is atomic in Postgres and refunded when every provider fails.
-- **Retry a dead race** — if no model answers, one click reruns the same prompt.
-- **Accounts + history** — Supabase magic links, row-level security, and server-side history.
-- **Bot gate** — Cloudflare Turnstile on sign-in and chat.
-- **Local mode** — during development, no keys and no Supabase? The UI still runs and stores history in the browser.
+[Architecture](./ARCHITECTURE.md) • [Quick Start](#quick-start) • [Database Setup](#database-setup-supabase) • [Deployment](#deployment) • [Security](#security-architecture)
 
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the end-to-end system map: request flows, SSE protocol, data model, quota, failure modes, and deployment contract.
+</div>
 
-## Stack
+---
 
-| Layer | Choice | Why |
-|---|---|---|
-| App | Next.js 16 App Router, React 19, TypeScript | One deployable, streaming server routes |
-| Models | Vercel AI SDK 7 + Groq, Google Gemini, OpenRouter free tiers | No GPU, no model hosting, automatic fallback |
-| Data | Supabase Postgres + Auth, RLS | Free tier, auth, durable history, atomic quota |
-| Styling | Tailwind 4 + hand-written CSS | Design tokens, not a component kit |
-| Bot gate | Cloudflare Turnstile | Free, privacy-friendly CAPTCHA |
-| Host | Netlify free tier (Vercel also works) | Next.js runtime; commercial use allowed. Vercel Hobby is non-commercial |
+## Overview
 
-## Quick start
+**Derby** is a zero-running-cost, full-stack LLM comparison and chat application built on a single deployable Node.js runtime. Instead of relying on paid inference endpoints or external message queues, Derby broadcasts a single user prompt across three free-tier AI providers (**Groq**, **Google Gemini**, and **OpenRouter**) in parallel over Server-Sent Events (SSE), allowing users to evaluate live token streams side-by-side and continue their thread with the strongest response.
+
+Designed specifically for sustainable public betas without surprise cloud bills, Derby pairs visible client-side quota indicators with atomic PostgreSQL rate limiting and automatic quota refunds when upstream free tiers stall.
+
+### Core Capabilities
+
+* **Derby Mode (3-Lane Parallel Racing):** Streams responses from Groq, Google Gemini, and OpenRouter simultaneously over a multiplexed SSE connection. Users select the winning response to persist; losing drafts are discarded.
+* **Solo Mode (Fault-Tolerant Fallback):** Streams a single conversation with a first-token gate and automatic provider failover (`Groq → Gemini → OpenRouter`), preventing silent hangs on rate-limited endpoints.
+* **Atomic Quota & Auto-Refunds:** Counts each solo turn or 3-lane race as one daily unit enforced atomically in PostgreSQL (`consume_quota`), automatically refunding the unit (`refund_quota`) if all providers fail before emitting a token.
+* **One-Click Dead-Race Retry:** Reruns failed prompts in place without duplicating conversation state.
+* **Passwordless Auth & Persistent History:** Uses Supabase magic-link authentication, `FORCE ROW LEVEL SECURITY` (RLS), and keyset-indexed conversation storage.
+* **Privacy-Friendly Bot Protection:** Integrates Cloudflare Turnstile verification across authentication and streaming chat routes.
+* **Zero-Dependency Local Mode:** Boots cleanly without API keys or a database, falling back to browser-local storage or an included multi-provider streaming mock server.
+
+---
+
+## System Architecture
+
+![Derby End-to-End Architecture](./architecture.png)
+
+```text
+Browser (React 19 ChatShell)
+  ├── POST /api/chat           ──► Solo SSE stream (with first-token fallback gate)
+  ├── POST /api/derby          ──► 3-Lane multiplexed parallel SSE stream
+  ├── GET  /api/quota          ──► Read-only daily budget check (header pips)
+  └── GET/POST /api/conversations ─► Authenticated history & winner persistence
+                                        │
+                                        ▼
+                       Next.js 16 Node Runtime + Vercel AI SDK
+                         ├── proxy.ts (cookie-bound session refresh)
+                         ├── Cloudflare Turnstile server-side verification
+                         └── Provider Routing: Groq ──► Gemini ──► OpenRouter
+                                        │
+                                        ▼
+                           Supabase PostgreSQL + Auth
+                         ├── FORCE ROW LEVEL SECURITY on all public tables
+                         └── Atomic RPCs: consume_quota() / refund_quota()
+```
+
+For full details on SSE event schemas, database indexes, failure modes, and deployment contracts, see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+---
+
+## Tech Stack
+
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Framework** | Next.js 16 (App Router), React 19, TypeScript | Unified full-stack runtime with streaming Route Handlers |
+| **AI Orchestration** | Vercel AI SDK (`streamText`) | Unified streaming abstraction across OpenAI-compatible and Gemini APIs |
+| **LLM Providers** | Groq, Google AI Studio (Gemini), OpenRouter | Free-tier inference lanes with runtime model ID overrides |
+| **Database & Auth** | Supabase (PostgreSQL, Magic Link Auth, RLS) | User identity, chat history persistence, and atomic rate limiting |
+| **Bot Defense** | Cloudflare Turnstile | Server-verified, single-use CAPTCHA tokens |
+| **Styling** | Tailwind CSS 4 + Custom CSS Tokens | Lightweight, responsive multi-lane UI without heavy component bloat |
+| **Hosting** | Netlify / Vercel | Serverless Node runtime with long-lived SSE streaming support |
+
+---
+
+## Quick Start
+
+### 1. Clone & Install
 
 ```bash
+git clone https://github.com/BalamuruganS-MCA/derby-multi-llm.git
+cd derby-multi-llm
 npm install
 cp .env.example .env.local
-npm run dev
 ```
 
-Without keys the app boots in **local mode** and explains what is missing. To make the models answer, add at least one free key to `.env.local`:
+### 2. Configure Free Provider Keys
 
-```bash
-GROQ_API_KEY=...
-# and/or
-GOOGLE_GENERATIVE_AI_API_KEY=...
-# and/or
-OPENROUTER_API_KEY=...
+Derby boots in **local mode** with zero keys, but requires at least one provider key in `.env.local` for live AI responses (all three are recommended for full 3-lane Derby races):
+
+```env
+GROQ_API_KEY=gsk_...
+GOOGLE_GENERATIVE_AI_API_KEY=AIza...
+OPENROUTER_API_KEY=sk-or-v1-...
 ```
 
-> **Open by default:** the chat is not behind a sign-in wall. Visitors can race models immediately; signing in saves history and enforces the per-user daily quota. Set `ALLOW_ANONYMOUS=false` to require an account. A production build with provider keys and no Supabase also stays open, so add Supabase to give signed-in users a quota.
+* **Groq:** [console.groq.com/keys](https://console.groq.com/keys)
+* **Google AI Studio:** [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+* **OpenRouter:** [openrouter.ai/keys](https://openrouter.ai/keys)
 
-Get them here:
+#### Model Overrides
+Free-tier model catalogs evolve frequently. Override any lane in `.env.local` without modifying application code—UI lane badges update dynamically from the configured model IDs:
 
-- Groq: <https://console.groq.com/keys>
-- Google AI Studio: <https://aistudio.google.com/apikey>
-- OpenRouter: <https://openrouter.ai/keys>
-
-Solo needs one key. The real Derby experience needs **all three**: with fewer keys, the board races fewer models. Missing providers are skipped, not faked.
-
-All three free tiers change. If a model ID is retired, override it without touching code:
-
-```bash
+```env
 GROQ_MODEL=openai/gpt-oss-120b
-GOOGLE_MODEL=gemini-3.5-flash-lite
+GOOGLE_MODEL=gemini-2.5-flash
 OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 ```
 
-The race labels are derived from the configured IDs, so the UI follows your override instead of showing a stale model name.
-
-### Test streaming without keys
-
-A tiny streaming mock is included so you can exercise the real AI SDK path and the Derby UI. It answers both the OpenAI format (Groq, OpenRouter) and the Gemini format (Google), so all three lanes can race without keys.
+### 3. Run the Development Server
 
 ```bash
-# terminal 1
-npm run mock
+npm run dev
+```
 
-# terminal 2 (PowerShell)
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+> **Access Control Note:** By default (`ALLOW_ANONYMOUS=true`), visitors can race models immediately while signed-in users unlock saved history and daily quota enforcement. Set `ALLOW_ANONYMOUS=false` in `.env.local` to require authentication before chatting.
+
+---
+
+## Testing Streaming Without API Keys
+
+Derby includes a local streaming mock server (`scripts/mock-provider.mjs`) that emulates both OpenAI-compatible (Groq, OpenRouter) and Gemini SSE wire formats at varied speeds so you can test parallel racing, fallback routing, and error states offline.
+
+**Terminal 1 — Start the mock provider server:**
+```bash
+npm run mock
+```
+
+**Terminal 2 — Point Next.js to the mock server (PowerShell):**
+```powershell
 $env:GROQ_API_KEY='test'
 $env:GROQ_BASE_URL='http://127.0.0.1:4010/v1'
 $env:GROQ_MODEL='mock-1'
@@ -84,180 +144,95 @@ $env:OPENROUTER_MODEL='mock-3'
 npm run dev
 ```
 
-Each mock model answers with different text at a different speed, so the lanes look like a real race. Point one of the base URLs at a dead port to see fallback and the error card.
+*(Tip: Point any `*_BASE_URL` to an unused port such as `http://127.0.0.1:4999` to verify solo fallback and dead-lane recovery cards.)*
 
-## Supabase setup
+---
 
-1. Create a free project at <https://supabase.com>.
-2. Run [`supabase/migrations/20261203000000_init.sql`](./supabase/migrations/20261203000000_init.sql) in the SQL editor, or use the CLI:
+## Database Setup (Supabase)
 
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Apply [`supabase/migrations/20261203000000_init.sql`](./supabase/migrations/20261203000000_init.sql) via the Supabase **SQL Editor** or CLI:
    ```bash
-   supabase link --project-ref <ref>
+   supabase link --project-ref <your-project-ref>
    supabase db push
    ```
-
-3. Copy the project URL and anon key into `.env.local`:
-
-   ```bash
-   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+3. Add your project credentials to `.env.local`:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-anon-or-publishable-key>
    ```
+4. In **Authentication → URL Configuration**, set **Site URL** to your application origin and add `http://localhost:3000/auth/callback` (plus your production `/auth/callback` URL) under **Redirect URLs**.
 
-4. In **Authentication → URL Configuration**, set the Site URL to your domain and add `http://localhost:3000/auth/callback` plus your production callback URL.
-5. Sign-in uses email magic links. The included migration creates the quota function, indexes, RLS policies, and a `profiles` row trigger.
+### Schema & Security Highlights
+* **Tables:** `profiles`, `conversations`, `messages`, and `usage_daily` using `bigint identity` primary keys and indexed foreign keys.
+* **Row-Level Security:** Enabled and forced (`FORCE ROW LEVEL SECURITY`) across all public tables; `messages` denormalizes `user_id` so ownership policies execute as single-index lookups.
+* **Atomic Quota RPCs:** `consume_quota(limit)` performs an atomic `INSERT ... ON CONFLICT DO UPDATE ... WHERE count < limit`, paired with `refund_quota()` and `peek_quota(limit)`.
 
-The app reads config at request time. Chat is open to signed-out visitors by default; signing in saves history and enforces the per-user daily quota. Set `ALLOW_ANONYMOUS=false` to put sign-in in front of the chat.
+### Production Email Delivery (Custom SMTP)
+Supabase's built-in email service is strictly rate-limited (~2 emails/hour) and returns `429 over_email_send_rate_limit` under real traffic. Before public launch, configure a free custom SMTP provider (such as **Resend** or **Brevo**) under **Authentication → Settings → SMTP Settings**, or enable Google OAuth under **Authentication → Providers**.
 
-### Email delivery (required before launch)
+---
 
-Supabase's built-in email sender is for testing. It is capped at a couple of messages per hour and can reject new recipients, and the API answers `429 over_email_send_rate_limit` when the cap is hit. A public launch needs custom SMTP:
+## Bot Protection (Cloudflare Turnstile)
 
-1. Create a free SMTP account. Resend (3,000/month) or Brevo (300/day) both work.
-2. Verify the sender domain or address.
-3. In Supabase **Authentication → Settings → SMTP Settings**, enable custom SMTP:
-
-   | Field | Resend | Brevo |
-   |---|---|---|
-   | Host | `smtp.resend.com` | `smtp-relay.brevo.com` |
-   | Port | `465` | `587` |
-   | Username | `resend` | your Brevo login |
-   | Password | your Resend API key | your Brevo SMTP key |
-
-4. Send a test magic link from the login page. If it still fails, check **Authentication → Logs** for the exact error.
-
-Without custom SMTP, sign-in works for the first few test messages and then stops. Google OAuth (`Authentication → Providers → Google`) is a viable alternative that sends no email at all.
-
-### What the migration gives you
-
-- `profiles`, `conversations`, `messages`, `usage_daily`
-- `bigint identity` primary keys, indexed foreign keys
-- RLS on every public table, with messages denormalizing `user_id` so the policy is an index lookup
-- `consume_quota(limit)` — an atomic `insert … on conflict do update … where count < limit returning`
-- `refund_quota()` — puts a unit back when every provider failed before the first token
-- `peek_quota(limit)` — a read-only quota check for the UI
-- keyset-friendly `(conversation_id, created_at, id)` message index and `(user_id, updated_at desc)` conversation index
-
-## Turnstile setup
-
-1. Create a Turnstile widget in the Cloudflare dashboard.
-2. Add the keys:
-
-   ```bash
-   NEXT_PUBLIC_TURNSTILE_SITE_KEY=...
-   TURNSTILE_SECRET_KEY=...
-   ```
-
-3. For local testing use Cloudflare's always-pass keys:
-
-   ```bash
+1. Create a Turnstile widget in the [Cloudflare Dashboard](https://dash.cloudflare.com/) and register your domains (`localhost`, `*.netlify.app`, or `*.vercel.app`).
+2. Add your keys to `.env.local` (or use Cloudflare's official always-pass testing keys locally):
+   ```env
    NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA
    TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
    ```
 
-If you also want Turnstile on Supabase magic links, enable **Authentication → Settings → CAPTCHA → Turnstile** and paste the secret. The login form already sends `captchaToken` when a site key is present.
+*(Optional)* To enforce CAPTCHA on Supabase magic-link requests as well, enable **Authentication → Settings → CAPTCHA → Turnstile** in Supabase and paste your secret key.
 
-Turnstile is not a rate limiter. It stops bots; the Postgres quota stops volume.
+---
 
-If you add a Content-Security-Policy, allow Cloudflare's script, frame, and connect hosts:
+## Deployment
 
-```text
-script-src  'self' 'unsafe-inline' https://challenges.cloudflare.com
-frame-src   https://challenges.cloudflare.com
-connect-src 'self' https://challenges.cloudflare.com
-```
+### Option A: Netlify (Recommended for Commercial / Public Apps)
+1. Push this repository to GitHub and import it into [Netlify](https://app.netlify.com/).
+2. Add all environment variables from `.env.example` under **Site configuration → Environment variables**.
+3. Set `NEXT_PUBLIC_SITE_URL` to your production `https://...` URL and register `<NEXT_PUBLIC_SITE_URL>/auth/callback` in Supabase Auth.
 
-The widget is rendered explicitly and resets after every request, so no nonce plumbing is required.
+### Option B: Vercel
+1. Import the repository at [vercel.com/new](https://vercel.com/new) (Framework Preset: **Next.js**).
+2. Add all variables from `.env.example` to **Production** and **Preview**, setting `NEXT_PUBLIC_SITE_URL` to your `.vercel.app` domain.
+3. Add your `.vercel.app` domain to both **Supabase Redirect URLs** and **Cloudflare Turnstile Allowed Hostnames**.
 
-## Deploy (Netlify, free)
+> **Hosting Terms Note:** Vercel's free Hobby tier is restricted to personal, non-commercial use (§4) and permits telemetry/content usage per its terms (§3). Use **Netlify's free tier** or **Vercel Pro** for commercial public deployments.
 
-1. Push the repo to GitHub.
-2. Import it into Netlify. The Next.js runtime is detected automatically.
-3. Add every variable from `.env.example` in **Site configuration → Environment variables**.
-4. Set `NEXT_PUBLIC_SITE_URL` to the production URL.
-5. Add the production `/auth/callback` URL in Supabase Auth settings.
+---
 
-`netlify.toml` pins the build command and publishes the Next.js output.
+## Free-Tier Capacity Planning
 
-The app ships open: visitors can chat without an account. Sign-in adds server-side history and the per-user quota. Set `ALLOW_ANONYMOUS=false` if you want to require accounts, or keep it open and rely on Turnstile plus the provider free tiers.
+Across Groq, Google AI Studio, and OpenRouter free tiers, pooled capacity averages **~1,500–2,500 requests/day** depending on active model quotas. With a default `DAILY_MESSAGE_LIMIT=20` per user:
 
-## Deploy (Vercel)
+* Supports **~100 heavy daily active users** (exhausting all 20 turns) or **~250+ casual daily users**.
+* Header quota pips, strict server-side Postgres enforcement, and cross-provider fallback keep the user experience transparent and predictable without requiring billing alerts.
 
-Vercel runs this app with no code changes: Next.js is detected, the route handlers stay on the Node runtime, and SSE streaming works. Two terms of service matter for a public launch:
+---
 
-- **Hobby is personal / non-commercial.** Vercel's terms (§4) say a Hobby plan may only be used "for your personal or non-commercial use." A commercial product needs Pro or Netlify free.
-- **Hobby content may train models.** Under §3, Vercel may use Hobby content — including chat traffic — for model training. Factor that into your privacy copy.
+## Available Scripts
 
-Steps:
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Starts the Next.js development server on `http://localhost:3000` |
+| `npm run build` | Creates an optimized production build |
+| `npm run start` | Runs the compiled production server |
+| `npm run typecheck` | Runs strict TypeScript type checking (`tsc --noEmit`) |
+| `npm run lint` | Runs ESLint across the codebase |
+| `npm run mock` | Starts the local multi-provider SSE streaming mock server on port `4010` |
 
-1. Push the repo to GitHub (or run `npx vercel` from this folder).
-2. Import it at [vercel.com/new](https://vercel.com/new). Framework preset: **Next.js**. If the repo root is `D:\Project`, set the root directory to `llm-chat`.
-3. Add every variable from `.env.example` to **Production** (and **Preview** if you test there). Never commit `.env.local`.
-4. Set `NEXT_PUBLIC_SITE_URL` to the deployment origin, e.g. `https://your-app.vercel.app`.
-5. Supabase → **Authentication → URL Configuration**: set the Site URL to the deployment origin, and add `https://your-app.vercel.app/auth/callback` (plus your custom domain) to Redirect URLs.
-6. Cloudflare Turnstile → your widget → **Hostnames**: add the Vercel domain and any preview pattern you use, or the widget will reject the deployment.
-7. Deploy.
+---
 
-The Hobby allowances that apply here (Fluid compute): **300s** max function duration (the routes declare 60), 4 CPU-hours, 360 GB-hours provisioned memory, 1M invocations, and 100 GB transfer per month. Waiting on provider tokens and Supabase is I/O, not active CPU, so 60-second streams are cheap; provisioned-memory time is the practical ceiling.
+## Security Architecture
 
-CLI alternative:
+* **Strict Secret Isolation:** Provider API keys and Turnstile secrets are server-only and never exposed with `NEXT_PUBLIC_` prefixes; the client never receives a Supabase `service_role` key.
+* **Hardened Database Functions:** `consume_quota` and `refund_quota` execute as `SECURITY DEFINER` with a pinned `search_path` and `EXECUTE` revoked from `public`.
+* **Payload & Token Hygiene:** Prompts and streamed completions are bounded in size before forwarding to providers, and Turnstile tokens are single-use (300s TTL) with automatic widget resets after every submission.
+* **Clean Dependency Audit:** Built on Next.js 16 with zero known high/critical `npm audit` advisories.
 
-```bash
-npx vercel          # link + preview
-npx vercel --prod   # production
-```
-
-## The honest free-tier math
-
-Free LLM tiers are shared and change without notice. At the time of writing, this lineup pools to roughly **1,500–2,500 requests/day** across providers, depending on model and account age. A daily limit of 20 messages/user means:
-
-- ~100 daily users before the pool is tight.
-- ~250 users if only a fraction chat every day.
-- $0 works for a beta. It does not underwrite a public utility.
-
-The design makes this visible instead of hiding it: pips in the header, a hard server-side quota, and fallback when a provider is rate-limited.
-
-## Architecture
-
-```
-Browser
-  └─ ChatShell (client) ── POST /api/chat ─────── solo SSE
-                       └─ POST /api/derby ────── parallel SSE
-                                                │
-                                        AI SDK streamText
-                                                │
-                      Groq ──► Gemini ──► OpenRouter (fallback)
-                                                │
-                                   Supabase Postgres + RLS
-```
-
-- `/api/chat` streams one model, falling back to the next provider if the first never produces a token. If every provider fails, the quota unit is refunded.
-- `/api/derby` starts all available models and multiplexes their deltas over one SSE stream. Nothing is persisted for losers; the winner is written by `/api/conversations/[id]/messages`. A race where no model answers is refunded and can be retried in place.
-- `/api/quota` peeks the counter; the chat routes consume it atomically before calling a model.
-- `/api/conversations` and `/api/conversations/[id]` provide signed-in history.
-
-## Scripts
-
-```bash
-npm run dev        # development
-npm run build      # production build
-npm run start      # production server
-npm run typecheck  # TypeScript
-npm run lint       # ESLint (flat config)
-npm run mock       # local mock for all three providers
-```
-
-## Security notes
-
-- Provider keys and the Turnstile secret are server-only. Never prefix them with `NEXT_PUBLIC_`.
-- **Anonymous traffic is not metered per user.** The daily budget applies to signed-in accounts. Anonymous visitors are still stopped by Turnstile, but if open traffic would drain your free tiers, set `ALLOW_ANONYMOUS=false` or add an edge rate limit.
-- Supabase RLS is enabled and forced; the client never receives a service-role key.
-- The quota and refund functions are `security definer` with a pinned `search_path` and execute revoked from `public`.
-- Turnstile tokens are single-use and expire in 300 seconds; the widget resets after every request.
-- Derby prompts and answers are capped in size before reaching a provider.
-- `npm audit` is clean. The PostCSS advisory that affected Next 15 is fixed in Next 16.
+---
 
 ## License
 
-MIT. The included frontend-design and React/Supabase rule sets were used as implementation guidance, not vendored code.
-#   d e r b y - m u l t i - l l m  
- 
+Released under the [MIT License](./LICENSE).
